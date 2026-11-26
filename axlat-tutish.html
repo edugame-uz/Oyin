@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Axlat tutqich</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--sky1:#9fdcff;--sky2:#e9f9d9;--ground:#6cbf5a;--ink:#14302a;--card:#fff;--ok:#1f9d55;--bad:#d64545;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky1:#15304a;--sky2:#1f4a3a;--ground:#2f6d3a;--ink:#e8f5ec;--card:#1b3a30;color-scheme:dark}}
+:root[data-theme="dark"]{--sky1:#15304a;--sky2:#1f4a3a;--ground:#2f6d3a;--ink:#e8f5ec;--card:#1b3a30;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font-family:"Fredoka",system-ui,sans-serif;color:var(--ink);background:linear-gradient(var(--sky1),var(--sky2));display:flex;justify-content:center}
+#wrap{position:relative;width:100%;max-width:480px;height:100%}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;top:10px;left:14px;right:14px;display:flex;justify-content:space-between;font-size:20px;font-weight:600;pointer-events:none}
+#say{position:absolute;top:48px;left:50%;transform:translateX(-50%);background:var(--card);padding:8px 14px;border-radius:16px;font-size:16px;font-weight:600;text-align:center;max-width:88%;opacity:0;transition:opacity .15s;pointer-events:none;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+#say.on{opacity:1}
+#mute{position:absolute;top:84px;right:12px;width:44px;height:44px;border:0;border-radius:50%;background:var(--card);font-size:22px;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:color-mix(in srgb,var(--sky1) 85%,transparent)}
+.ov.hide{display:none}
+h1{font-size:36px;margin:0 0 10px;line-height:1.1}
+p{margin:6px 0;font-size:18px;line-height:1.4;max-width:330px}
+.row{font-size:32px;margin:4px 0}
+.go{border:0;border-radius:20px;background:var(--ok);color:#fff;font:600 22px "Fredoka",system-ui,sans-serif;padding:14px 36px;margin-top:16px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.go:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="c"></canvas>
+<div id="hud"><span id="sc">⭐ 0</span><span id="tm">⏱ 60</span><span id="lv">❤️❤️❤️</span></div>
+<button id="mute" aria-label="Ovoz">🔊</button>
+<div id="say"></div>
+<div class="ov" id="intro">
+<h1>Axlat tutqich 🗑️</h1>
+<div class="row">🍌 🧦 🥤 🍕</div>
+<p><b>Tuting!</b> Bu axlat. Quti ularni yaxshi koʻradi.</p>
+<div class="row">🐢 🐟 🐧 🦆</div>
+<p><b>Tutmang!</b> Bu hayvonlar. Ular xafa boʻladi.</p>
+<p>Qutini barmogʻingiz bilan chapga-oʻngga suring.</p>
+<p>🏆 <b>Yutish:</b> 60 soniya ichida 20 ta axlat tuting.<br>💔 <b>Yutqazish:</b> 3 ta hayvonni tutsangiz yoki vaqt tugasa.<br>⏱ Oʻyin 1 daqiqagacha davom etadi.</p>
+<button class="go" id="go">Boshlash</button>
+</div>
+</div>
+<script>
+var cv=document.getElementById("c"),cx=cv.getContext("2d"),W,H,D=window.devicePixelRatio||1;
+var sc=document.getElementById("sc"),lv=document.getElementById("lv"),say=document.getElementById("say"),intro=document.getElementById("intro");
+var TRASH=["🍌","🧦","🥤","🍕","👟","🦴","📰","🥫"];
+var YUM=["Ñam-ñam! Mazali axlat!","Fuf, hidli paypoq!","Burp! Rahmat!","Quti toʻyib ketdi!","Bu mening nonushtam!","Qoyil! Tozalik — bu oʻyin!","Qutim: Yana bering!"];
+var ANI={"🐢":"Toshbaqa: Men axlat emasman!","🐟":"Baliq: Menga suv kerak, quti emas!","🐧":"Pingvin: Qutingiz sovuq ekan!","🦆":"Oʻrdak: Kvak! Meni qoʻyib yuboring!"};
+var AK=Object.keys(ANI),best=0,S={on:false},bx=0,mood="🙂",moodT=0,items=[],last=0,sayT=0;
+try{best=+localStorage.getItem("axlat-best")||0}catch(e){}
+function resize(){var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0);if(!bx)bx=W/2}
+resize();window.addEventListener("resize",resize);
+function mv(e){var r=cv.getBoundingClientRect();bx=Math.max(36,Math.min(W-36,e.clientX-r.left))}
+cv.addEventListener("pointerdown",mv);cv.addEventListener("pointermove",mv);
+var AC=null,muted=false;
+function snd(type){if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();
+var seq={good:[[660,.08],[880,.1]],bad:[[220,.15],[150,.25]],win:[[523,.12],[659,.12],[784,.12],[1047,.3]],lose:[[400,.15],[300,.15],[200,.35]]}[type];
+var t=AC.currentTime;seq.forEach(function(n){var o=AC.createOscillator(),g=AC.createGain();o.type=type==="bad"?"sawtooth":"square";o.frequency.value=n[0];g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+n[1]);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+n[1]);t+=n[1]})}catch(e){}}
+var MT=null,MI=0,MEL=[523,659,784,659,523,659,784,988,880,784,659,784,523,0,659,0],BAS=[262,262,330,330,294,294,392,392];
+function note(f,t,d,w,v){var o=AC.createOscillator(),g=AC.createGain();o.type=w;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}
+function musicStop(){if(MT){clearInterval(MT);MT=null}}
+function musicStart(){musicStop();if(muted||!AC)return;MI=0;MT=setInterval(function(){if(!AC||muted||!S.on)return;try{var t=AC.currentTime,n=MEL[MI%MEL.length];if(n)note(n,t,.22,"triangle",.06);if(MI%2===0)note(BAS[(MI/2)%BAS.length],t,.45,"sine",.08);MI++}catch(e){}},260)}
+document.getElementById("mute").onclick=function(){muted=!muted;this.textContent=muted?"🔇":"🔊";if(muted)musicStop();else if(S.on)musicStart()};
+function talk(t){say.textContent=t;say.classList.add("on");sayT=1.6}
+function hud(){sc.textContent="⭐ "+S.score+(S.best?"":"");lv.textContent="❤️".repeat(S.lives)+"🤍".repeat(3-S.lives)}
+function start(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
+S={on:true,score:0,lives:3,t:0,sp:0,tl:60};musicStart();items=[];mood="🙂";intro.classList.add("hide");say.classList.remove("on");hud();last=performance.now();requestAnimationFrame(loop)}
+function spawn(){var an=Math.random()<0.22,e=an?AK[Math.floor(Math.random()*AK.length)]:TRASH[Math.floor(Math.random()*TRASH.length)];
+items.push({e:e,an:an,x:30+Math.random()*(W-60),y:-30,r:Math.random()*6})}
+function end(){S.on=false;var WIN=S.lives>0&&S.score>=20;musicStop();snd(WIN?"win":"lose");if(S.score>best){best=S.score;try{localStorage.setItem("axlat-best",best)}catch(e){}}
+intro.innerHTML='<h1>'+(WIN?"Gʻalaba! Axlat qiroli! 👑":"Yutqazdingiz 🙈")+'</h1><div class="row">⭐ '+S.score+'</div><p>Eng yaxshi natija: <b>'+best+'</b></p><p>'+(WIN?"Qutingiz juda baxtli!":(S.lives<=0?"3 ta hayvonni tutdingiz. Hayvonlarni tutmang!":"Vaqt tugadi, 20 ta axlat yetmadi. Tezroq tuting!"))+'</p><button class="go" id="go">Yana oʻynash</button>';
+intro.classList.remove("hide");document.getElementById("go").onclick=start}
+function loop(now){if(!S.on)return;var dt=Math.min(0.05,(now-last)/1000);last=now;S.t+=dt;S.sp-=dt;S.tl-=dt;document.getElementById("tm").textContent="⏱ "+Math.max(0,Math.ceil(S.tl));if(S.tl<=0){S.on=false;draw();end();return}
+if(S.sp<=0){spawn();S.sp=Math.max(0.5,1.05-S.score*0.02)}
+var fall=H*(0.3+Math.min(0.35,S.score*0.007)),by=H-90;
+for(var i=items.length-1;i>=0;i--){var it=items[i];it.y+=fall*dt;it.r+=dt*2;
+if(it.y>by-24&&it.y<by+20&&Math.abs(it.x-bx)<46){items.splice(i,1);
+if(it.an){S.lives--;mood="😱";snd("bad");talk(ANI[it.e])}else{S.score++;mood="😋";snd("good");talk(YUM[Math.floor(Math.random()*YUM.length)])}
+moodT=0.6;hud();if(S.lives<=0){setTimeout(end,500);S.on=false;draw()}}
+else if(it.y>H+30)items.splice(i,1)}
+if(moodT>0){moodT-=dt;if(moodT<=0)mood="🙂"}
+if(sayT>0){sayT-=dt;if(sayT<=0)say.classList.remove("on")}
+draw();if(S.on)requestAnimationFrame(loop)}
+function scene(){var g=getComputedStyle(document.documentElement).getPropertyValue("--ground"),t=performance.now()/1000,dk=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;
+cx.font="46px serif";cx.fillText(dk?"🌙":"☀️",50,100);
+cx.font="52px serif";[[0,.30,14],[160,.45,9],[300,.22,19]].forEach(function(c){cx.fillText("☁️",((t*c[2]+c[0])%(W+160))-80,H*c[1])});
+cx.font="26px serif";cx.fillText("🐦",W-((t*35)%(W+80))+20,H*0.18+Math.sin(t*3)*8);
+cx.fillStyle="rgba(70,150,90,.45)";cx.beginPath();cx.ellipse(W*0.2,H-34,W*0.5,H*0.12,0,Math.PI,2*Math.PI);cx.fill();
+cx.fillStyle="rgba(50,130,80,.55)";cx.beginPath();cx.ellipse(W*0.85,H-34,W*0.55,H*0.09,0,Math.PI,2*Math.PI);cx.fill();
+cx.fillStyle=g;cx.fillRect(0,H-36,W,36);
+cx.font="58px serif";cx.fillText("🌳",W*0.09,H-62);cx.fillText("🌲",W*0.92,H-64);
+cx.font="22px serif";["🌼","🌷","🍄","🌻","🌼","🌷"].forEach(function(f,i){cx.fillText(f,W*(0.14+i*0.15),H-16)});
+cx.font="28px serif";cx.fillText("🦋",W/2+Math.sin(t*0.7)*W*0.35,H*0.4+Math.sin(t*1.9)*30)}
+function draw(){cx.clearRect(0,0,W,H);cx.textAlign="center";cx.textBaseline="middle";
+scene();
+cx.font="42px serif";items.forEach(function(it){cx.save();cx.translate(it.x,it.y);cx.rotate(Math.sin(it.r)*0.4);cx.fillText(it.e,0,0);cx.restore()});
+cx.font="30px serif";cx.fillText(mood,bx,H-122);cx.font="72px serif";cx.fillText("🗑️",bx,H-72)}
+document.getElementById("go").onclick=start;draw();
+</script>
+</body>
+</html>
